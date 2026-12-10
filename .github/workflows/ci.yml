@@ -116,17 +116,23 @@ jobs:
       - name: Allow Gradle Wrapper execution
         run: chmod +x gradlew
 
-      - name: Prepare real audio validation tools
+      - name: Build the server runtime for tests
         run: |
-          if ! command -v ffmpeg >/dev/null || ! command -v ffprobe >/dev/null; then
-            sudo apt-get update -qq
-            sudo apt-get install -y --no-install-recommends ffmpeg
-          fi
-          ffmpeg -version
-          ffprobe -version
+          docker build --target runtime --tag song-record-ci-runtime \
+            --file "$GITHUB_WORKSPACE/infra/validation/Dockerfile" \
+            "$GITHUB_WORKSPACE/infra/validation"
 
-      - name: Build and test
-        run: ./gradlew clean build --no-daemon
+      - name: Build and test in the server runtime
+        run: |
+          mkdir -p "$HOME/.gradle"
+          docker run --rm --user "$(id -u):$(id -g)" \
+            --volume "$GITHUB_WORKSPACE:$GITHUB_WORKSPACE" \
+            --volume "$HOME/.gradle:/gradle" \
+            --volume "$JAVA_HOME:/jdk:ro" \
+            --env HOME=/tmp --env GRADLE_USER_HOME=/gradle \
+            --env JAVA_HOME=/jdk --env PATH=/jdk/bin:/usr/bin:/bin \
+            --workdir "$PWD" song-record-ci-runtime \
+            sh -ec 'dpkg-query -W ffmpeg python3; ./gradlew clean build --no-daemon'
 
       - name: Set up Node for deletion page checks
         uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
