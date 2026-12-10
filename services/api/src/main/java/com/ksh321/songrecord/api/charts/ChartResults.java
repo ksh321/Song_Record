@@ -15,6 +15,6 @@ public final class ChartResults {
             row.put("source_token",token);items.add(Collections.unmodifiableMap(row));
         }
         access.revalidate(account);
-        return Map.of("brand",scope.brand().name(),"period",scope.period().name(),"provider",ChartScope.PROVIDER,"source_url",scope.sourceUri().toString(),"fetched_at",chart.fetchedAt().toString(),"revision",chart.revision(),"stale",chart.stale(),"items",List.copyOf(items));
+        return Map.of("brand",scope.brand().name(),"period",scope.period().name(),"provider",ChartScope.PROVIDER,"source_url",scope.sourceUri().toString(),"fetched_at",chart.fetchedAt().toString(),"revision",chart.revision(),"stale",chart.stale(),"next_refresh_at",ChartRefreshSchedule.next(chart.fetchedAt()).toString(),"server_time",java.time.Instant.now().toString(),"items",List.copyOf(items));
     }
 }
