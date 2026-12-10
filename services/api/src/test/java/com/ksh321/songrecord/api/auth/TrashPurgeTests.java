@@ -34,7 +34,17 @@ class TrashPurgeTests {
   var next=jobs.claim(com.ksh321.songrecord.api.jobs.JobQueue.Type.ENTITY_PURGE).orElseThrow();assertThat(jobs.complete(next,worker.prepare(next))).isTrue();assertThat(f.f.jdbc.queryForObject("SELECT used_bytes FROM storage_usage WHERE user_id=?",Long.class,bytes(f.owner()))).isZero();assertThat(jobs.complete(old,effects)).isFalse();
  }
  @Test void expiryUsesServerTimeAndQueuesSameDurablePathOnce()throws Exception{
-  var f=r.f;r.batch("SONG_AND_RECORDINGS");var service=new TrashPurge(f.f.jdbc,f.f.access,f.f.mutations,f.s.context.getBean(com.ksh321.songrecord.api.sync.AccountChanges.class),jobs,f.s.context.getBean(RecordingEditing.class),f.f.clock);
-  assertThat(service.expire()).isZero();f.f.clock.instant=Instant.parse("2026-12-01T00:00:00Z");assertThat(service.expire()).isEqualTo(1);assertThat(service.expire()).isZero();assertThat(worker.runOnce()).isTrue();assertThat(f.f.jdbc.queryForObject("SELECT lifecycle_state FROM recording",String.class)).isEqualTo("PURGED");
+  var f=r.f;
+  var batchId=UUID.fromString(r.batch("SONG_AND_RECORDINGS"));
+  var service=new TrashPurge(f.f.jdbc,f.f.access,f.f.mutations,f.s.context.getBean(com.ksh321.songrecord.api.sync.AccountChanges.class),jobs,f.s.context.getBean(RecordingEditing.class),f.f.clock);
+  var purgeAfter=f.f.jdbc.queryForObject("SELECT purge_after FROM deletion_batch WHERE id=?",
+          (rs,n)->rs.getObject(1,LocalDateTime.class),bytes(batchId)).toInstant(ZoneOffset.UTC);
+  f.f.clock.instant=purgeAfter.minusMillis(1);
+  assertThat(service.expire()).isZero();
+  f.f.clock.instant=purgeAfter;
+  assertThat(service.expire()).isEqualTo(1);
+  assertThat(service.expire()).isZero();
+  assertThat(worker.runOnce()).isTrue();
+  assertThat(f.f.jdbc.queryForObject("SELECT lifecycle_state FROM recording",String.class)).isEqualTo("PURGED");
  }
 }
