@@ -11,6 +11,7 @@ on:
       - "!.gitmessage.txt"
       - "!.github/**"
       - "docs/contracts/**"
+      - ".github/workflows/ci.yml"
   pull_request:
     paths:
       - "**"
@@ -20,6 +21,7 @@ on:
       - "!.gitmessage.txt"
       - "!.github/**"
       - "docs/contracts/**"
+      - ".github/workflows/ci.yml"
   workflow_dispatch:
 
 permissions:
@@ -125,12 +127,16 @@ jobs:
       - name: Build and test in the server runtime
         run: |
           mkdir -p "$HOME/.gradle"
+          trust_store="$(realpath "$JAVA_HOME/lib/security/cacerts")"
+          test -s "$trust_store"
           docker run --rm --user "$(id -u):$(id -g)" \
             --volume "$GITHUB_WORKSPACE:$GITHUB_WORKSPACE" \
             --volume "$HOME/.gradle:/gradle" \
             --volume "$JAVA_HOME:/jdk:ro" \
+            --volume "$trust_store:/ci-cacerts:ro" \
             --env HOME=/tmp --env GRADLE_USER_HOME=/gradle \
             --env JAVA_HOME=/jdk --env PATH=/jdk/bin:/usr/bin:/bin \
+            --env JAVA_TOOL_OPTIONS=-Djavax.net.ssl.trustStore=/ci-cacerts \
             --workdir "$PWD" song-record-ci-runtime \
             sh -ec 'dpkg-query -W ffmpeg python3; ./gradlew clean build --no-daemon'
 

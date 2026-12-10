@@ -13,7 +13,8 @@
         ".github/**"
       ],
       "include": [
-        "docs/contracts/**"
+        "docs/contracts/**",
+        ".github/workflows/ci.yml"
       ],
       "jobs": [
         {
@@ -45,7 +46,8 @@
             ".github/**"
           ],
           "include": [
-            "docs/contracts/**"
+            "docs/contracts/**",
+            ".github/workflows/ci.yml"
           ]
         },
         {
