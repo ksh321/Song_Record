@@ -1,0 +1,36 @@
+name: Audio decoder diagnostic
+on:
+  push:
+    branches: [codex/audio-decoder-diagnostic]
+    paths: ['.github/workflows/audio-decoder-diagnostic.yml']
+permissions:
+  contents: read
+jobs:
+  synthetic-aac:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Decode synthetic AAC with the production address-space limit
+        shell: bash
+        run: |
+          if ! command -v ffmpeg >/dev/null || ! command -v ffprobe >/dev/null; then
+            sudo apt-get update
+            sudo apt-get install -y --no-install-recommends ffmpeg
+          fi
+          set +e
+          ffmpeg -version | head -n 1
+          nproc
+          work=$(mktemp -d)
+          ffmpeg -nostdin -v error -f lavfi -i sine=frequency=440:sample_rate=48000 -t 1 -ac 1 -c:a aac -b:a 128k -movflags +faststart "$work/test.m4a" || exit 1
+          for filters in default single; do
+            echo "Filter thread mode: $filters"
+            extra=()
+            if [[ $filters == single ]]; then extra=(-filter_threads 1); fi
+            (
+              ulimit -v 524288
+              ulimit -c 0
+              OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1 ffmpeg "${extra[@]}" -max_alloc 16777216 -nostdin -v error -xerror -err_detect explode -threads 1 -protocol_whitelist file,pipe -f mov -enable_drefs 0 -i "$work/test.m4a" -map 0:a:0 -vn -sn -dn -threads 1 -c:a pcm_s16le -f s16le pipe:1 > "$work/$filters.pcm"
+              echo "Decoder exit: $?"
+            )
+            wc -c "$work/$filters.pcm"
+          done
